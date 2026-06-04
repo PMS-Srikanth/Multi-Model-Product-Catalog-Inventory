@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "docker: up",
+			"type": "shell",
+			"command": "docker",
+			"args": [
+				"compose",
+				"up"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

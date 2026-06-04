@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  @apply bg-sand text-ink antialiased;
+}
+
+.dark body {
+  @apply bg-ink text-slate-100;
+  background: radial-gradient(circle at 12% 0%, rgba(242, 95, 76, 0.12), transparent 40%),
+    radial-gradient(circle at 95% 5%, rgba(99, 102, 241, 0.1), transparent 42%), #0b0e14;
+}
+
+body {
+  background: radial-gradient(circle at 12% 0%, rgba(242, 95, 76, 0.14), transparent 40%),
+    radial-gradient(circle at 95% 5%, rgba(60, 66, 87, 0.1), transparent 42%), #f6f3e6;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border bg-white/80 backdrop-blur shadow-card
+      border-black/5 dark:bg-white/5 dark:border-white/10;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm
+      font-medium transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-primary {
+    @apply btn bg-ember text-white hover:bg-ember-dark shadow-glow;
+  }
+
+  .btn-ghost {
+    @apply btn border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-black/10 dark:border-white/15 bg-white/70
+      dark:bg-white/5 px-3.5 py-2.5 text-sm outline-none transition
+      focus:border-ember/60 focus:ring-2 focus:ring-ember/20 placeholder:text-current/40;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium
+      bg-ember/10 text-ember-dark dark:text-ember;
+  }
+
+  .nav-item {
+    @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
+      text-current/70 hover:text-current hover:bg-black/5 dark:hover:bg-white/10;
+  }
+
+  .nav-item-active {
+    @apply bg-ember/15 text-ember-dark dark:text-white dark:bg-white/10;
+  }
+}
+
+/* Tailwind can't apply an alpha to the `currentColor` keyword, so opacity
+   modifiers like `text-current/60` are not generated. Define them explicitly
+   with color-mix; variants (placeholder:, hover:, …) are derived automatically. */
+@layer utilities {
+  .text-current\/30 {
+    color: color-mix(in srgb, currentColor 30%, transparent);
+  }
+  .text-current\/40 {
+    color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .text-current\/50 {
+    color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .text-current\/60 {
+    color: color-mix(in srgb, currentColor 60%, transparent);
+  }
+  .text-current\/70 {
+    color: color-mix(in srgb, currentColor 70%, transparent);
+  }
+}
