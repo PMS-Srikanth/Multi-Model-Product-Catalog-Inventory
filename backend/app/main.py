@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import chat, ingest, products, search, stats
 from app.db import Base, engine
+from app.seed import seed_if_empty
 
 app = FastAPI(title="Inventory Agent")
 
@@ -16,6 +17,7 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup() -> None:
     Base.metadata.create_all(bind=engine)
+    seed_if_empty()
 
 @app.get("/health")
 def health() -> dict:
