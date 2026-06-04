@@ -1,0 +1,29 @@
+# Render Blueprint — backend API + managed Postgres.
+# Qdrant is hosted externally on Qdrant Cloud (set QDRANT_URL / QDRANT_API_KEY below).
+# Deploy via Render Dashboard → New → Blueprint, pointed at this repo.
+services:
+  - type: web
+    name: inventory-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: inventory-db
+          property: connectionString
+      - key: UPLOAD_DIR
+        value: /data/uploads
+      # Fill these two in the Render dashboard after creating your Qdrant Cloud cluster.
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+
+databases:
+  - name: inventory-db
+    plan: free
+    databaseName: inventory
+    user: inventory

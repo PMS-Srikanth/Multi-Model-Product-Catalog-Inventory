@@ -7,9 +7,11 @@ from qdrant_client.http.models import Distance, PointStruct, VectorParams
 from app.services.embeddings import embed_text
 
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
+# Qdrant Cloud clusters require an API key; left unset (None) for local Docker.
+QDRANT_API_KEY = os.getenv("QDRANT_API_KEY") or None
 COLLECTION = "products"
 
-_client = QdrantClient(url=QDRANT_URL)
+_client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY)
 
 
 def ensure_collection():
