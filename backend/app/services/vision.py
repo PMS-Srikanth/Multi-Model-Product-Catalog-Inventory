@@ -1,44 +1,37 @@
+"""Optional zero-shot image classification via the Hugging Face Inference API.
+
+Replaces the in-process CLIP model (the main cause of the 512MB OOM crash).
+Only used when HF_API_TOKEN is set; otherwise it raises and ingest falls back
+to keyword detection from the OCR text + filename. Best-effort by design.
+"""
+import os
 from typing import List, Tuple
 
-try:
-    import torch
-    from PIL import Image
-    from transformers import CLIPModel, CLIPProcessor
-except ImportError:  # pragma: no cover
-    torch = None
-    Image = None
-    CLIPModel = None
-    CLIPProcessor = None
+import requests
 
-_model = None
-_processor = None
-
-
-def _get_clip():
-    global _model, _processor
-    if _model is None or _processor is None:
-        if CLIPModel is None or CLIPProcessor is None or torch is None:
-            raise RuntimeError("CLIP dependencies are not available")
-        _processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
-        # use_safetensors avoids the torch.load CVE gate (CVE-2025-32434) that
-        # blocks loading .bin checkpoints on torch < 2.6.
-        _model = CLIPModel.from_pretrained(
-            "openai/clip-vit-base-patch32", use_safetensors=True
-        )
-        _model.eval()
-    return _model, _processor
+HF_MODEL = os.getenv("HF_VISION_MODEL", "openai/clip-vit-base-patch32")
+HF_API_URL = f"https://api-inference.huggingface.co/models/{HF_MODEL}"
+HF_API_TOKEN = os.getenv("HF_API_TOKEN")
 
 
 def classify_image(image_path: str, labels: List[str]) -> Tuple[str, float]:
-    model, processor = _get_clip()
-    if Image is None:
-        raise RuntimeError("Pillow is not available")
+    if not HF_API_TOKEN:
+        raise RuntimeError("HF_API_TOKEN not set; image classification disabled")
 
-    image = Image.open(image_path).convert("RGB")
-    inputs = processor(text=labels, images=image, return_tensors="pt", padding=True)
-    with torch.no_grad():
-        outputs = model(**inputs)
-    logits = outputs.logits_per_image[0]
-    probs = logits.softmax(dim=0)
-    best_idx = int(probs.argmax().item())
-    return labels[best_idx], float(probs[best_idx].item())
+    with open(image_path, "rb") as image_file:
+        image_bytes = image_file.read()
+
+    response = requests.post(
+        HF_API_URL,
+        headers={"Authorization": f"Bearer {HF_API_TOKEN}"},
+        data=image_bytes,
+        params={"candidate_labels": ",".join(labels)},
+        timeout=30,
+    )
+    response.raise_for_status()
+    predictions = response.json()
+    # Zero-shot image classification returns [{"label": ..., "score": ...}, ...].
+    if not isinstance(predictions, list) or not predictions:
+        raise RuntimeError("Unexpected classification response")
+    best = max(predictions, key=lambda item: float(item.get("score", 0.0)))
+    return str(best["label"]), float(best.get("score", 0.0))

@@ -11,6 +11,27 @@ from app.services.vision import classify_image
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
+# Product types we can recognise and the catalog category each maps to.
+CATEGORY_MAP = {
+    "mouse": "Peripherals",
+    "keyboard": "Peripherals",
+    "monitor": "Displays",
+    "headphones": "Audio",
+    "speaker": "Audio",
+    "webcam": "Video",
+    "router": "Networking",
+    "usb hub": "Accessories",
+    "laptop stand": "Accessories",
+    "chair": "Furniture",
+    "desk lamp": "Lighting",
+    "power bank": "Power",
+    "charger": "Accessories",
+    "ssd": "Storage",
+    "tripod": "Video",
+    "hdmi cable": "Cables",
+}
+LABELS = list(CATEGORY_MAP.keys())
+
 
 def get_db():
     db = SessionLocal()
@@ -19,6 +40,16 @@ def get_db():
     finally:
         db.close()
 
+
+def detect_label_from_text(text: str) -> str | None:
+    """Find the first known product type mentioned in the text (free, no API)."""
+    haystack = text.lower()
+    for label in LABELS:
+        if label in haystack:
+            return label
+    return None
+
+
 @router.post("")
 async def ingest(image: UploadFile = File(...), db: Session = Depends(get_db)):
     destination: Path = await save_upload(image)
@@ -26,61 +57,34 @@ async def ingest(image: UploadFile = File(...), db: Session = Depends(get_db)):
     fallback_name = destination.stem.replace("_", " ").replace("-", " ").title()
     product_data = build_product_from_text(ocr_text, fallback_name=fallback_name)
 
-    labels = [
-        "mouse",
-        "keyboard",
-        "monitor",
-        "headphones",
-        "speaker",
-        "webcam",
-        "router",
-        "usb hub",
-        "laptop stand",
-        "chair",
-        "desk lamp",
-        "power bank",
-        "charger",
-        "ssd",
-        "tripod",
-        "hdmi cable",
-    ]
-    category_map = {
-        "mouse": "Peripherals",
-        "keyboard": "Peripherals",
-        "monitor": "Displays",
-        "headphones": "Audio",
-        "speaker": "Audio",
-        "webcam": "Video",
-        "router": "Networking",
-        "usb hub": "Accessories",
-        "laptop stand": "Accessories",
-        "chair": "Furniture",
-        "desk lamp": "Lighting",
-        "power bank": "Power",
-        "charger": "Accessories",
-        "ssd": "Storage",
-        "tripod": "Video",
-        "hdmi cable": "Cables",
-    }
+    # 1) Keyword detection from OCR text + filename — works with zero API keys.
+    detected_label = detect_label_from_text(f"{ocr_text} {fallback_name}")
+    detection_source = "text" if detected_label else None
 
+    # 2) Optional refinement via Hugging Face (only if HF_API_TOKEN is set).
     clip_label = None
     clip_score = None
-    try:
-        clip_label, clip_score = classify_image(str(destination), labels)
-    except Exception:
-        clip_label = None
-        clip_score = None
+    if not detected_label:
+        try:
+            clip_label, clip_score = classify_image(str(destination), LABELS)
+            detected_label = clip_label
+            detection_source = "image"
+        except Exception:
+            clip_label = None
+            clip_score = None
 
-    if clip_label:
+    if detected_label:
         if product_data.get("name") in {"Unknown product", fallback_name}:
-            product_data["name"] = clip_label.title()
+            product_data["name"] = detected_label.title()
         if not product_data.get("category"):
-            product_data["category"] = category_map.get(clip_label)
+            product_data["category"] = CATEGORY_MAP.get(detected_label)
         if not product_data.get("description"):
-            product_data["description"] = f"Image classified as {clip_label}."
+            product_data["description"] = f"Detected as {detected_label}."
 
     product_data["attributes"] = {
         "ocr_text": ocr_text,
+        "detected_label": detected_label,
+        "detection_source": detection_source,
         "clip_label": clip_label,
         "clip_score": clip_score,
     }
