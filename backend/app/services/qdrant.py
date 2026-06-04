@@ -32,11 +32,16 @@ def upsert_product(product_id: int, text: str) -> None:
     )
 
 
-def search_catalog_ids(query: str, limit: int = 5) -> List[int]:
+def search_catalog_scored(query: str, limit: int = 8) -> List[tuple[int, str, float]]:
+    """Return (id, indexed_text, similarity_score) for the nearest products."""
     ensure_collection()
     vector = embed_text(query)
     hits = _client.search(collection_name=COLLECTION, query_vector=vector, limit=limit)
-    return [int(hit.id) for hit in hits]
+    return [(int(hit.id), hit.payload.get("text", ""), float(hit.score)) for hit in hits]
+
+
+def search_catalog_ids(query: str, limit: int = 5) -> List[int]:
+    return [hit_id for hit_id, _text, _score in search_catalog_scored(query, limit)]
 
 
 def search_catalog(query: str, limit: int = 5) -> List[str]:
